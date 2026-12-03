@@ -6,6 +6,7 @@ import {
 import { type BandScale } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scalePoint } from "@tanstack/charts/scales/point";
+import { scaleUtc } from "@tanstack/charts/scales/time";
 import { compileChartSource } from "../src/chart";
 
 function flattenNodes(nodes: readonly SceneNode[]): SceneNode[] {
@@ -175,7 +176,7 @@ y:
 `);
 
     const scale = (chart.definition.scales?.x?.scale as () => BandScale)();
-    expect(scale.padding()).toBe(0.2);
+    expect(scale.padding()).toBe(0.3);
   });
 
   test("allows tooltip opt-out", () => {
@@ -300,8 +301,8 @@ y:
   test.each([
     ["responsive builders", "chart: {}\nmarks: [{}]", "Responsive chart builders are not supported"],
     ["unknown marks", "marks:\n  - arc: {}", "Unknown mark \"arc\""],
-    ["unknown scales", "data: [1]\nmarks:\n  - ruleY: {}\ny:\n  scale: utc", "Unknown scale \"utc\""],
-    ["unknown curves", "data: [{x: A, y: 1}]\nmarks:\n  - lineY: {x: x, y: y, curve: step}", "Unknown curve \"step\""],
+    ["unknown scales", "data: [1]\nmarks:\n  - ruleY: {}\ny:\n  scale: log", "Unknown scale \"log\""],
+    ["unknown curves", "data: [{x: A, y: 1}]\nmarks:\n  - lineY: {x: x, y: y, curve: wiggly}", "Unknown curve \"wiggly\""],
     ["unknown data", "data: {rows: []}\nmarks:\n  - dot: {data: missing}", "unknown data set \"missing\""],
     ["malformed marks", "data: []\nmarks:\n  - lineY: {}\n    dot: {}", "exactly one named mark"],
     ["malformed color options", "data: [1]\nmarks: [{ruleY: {}}]\ncolor: red", "color must be an options mapping"],
@@ -309,5 +310,80 @@ y:
     ["non-string mark paint", "data: [1]\nmarks: [{ruleY: {stroke: 42}}]", "ruleY.stroke must be a non-empty CSS color string"],
   ])("reports %s", (_name, source, message) => {
     expect(() => compileChartSource(source)).toThrow(message);
+  });
+
+  test("infers scales from data when x and y are omitted", () => {
+    const chart = compileChartSource(`
+data:
+  - {date: 2024-01-01, team: A, value: 3}
+  - {date: 2024-02-01, team: A, value: 5}
+marks:
+  - lineY: {x: date, y: value}
+`);
+    const x = chart.definition.scales?.x;
+    expect(x?.scale).toBe(scaleUtc);
+    expect(chart.definition.scales?.y?.scale).toBe(scaleLinear);
+    expect(x?.grid).toBe(false);
+    expect(chart.definition.scales?.y?.grid).toBe(true);
+    const scene = createChartScene(chart.definition, { width: 640, height: 300 });
+    expect(scene.points[0]?.xValue).toBeInstanceOf(Date);
+  });
+
+  test("uses band scales for bars and puts the grid on the value axis", () => {
+    const vertical = compileChartSource("data: [{c: A, v: 1}, {c: B, v: 2}]\nmarks: [{barY: {x: c, y: v}}]");
+    expect(typeof vertical.definition.scales?.x?.scale).toBe("function");
+    expect(vertical.definition.scales?.y?.grid).toBe(true);
+
+    const horizontal = compileChartSource("data: [{c: A, v: 1}, {c: B, v: 2}]\nmarks: [{barX: {y: c, x: v}}]");
+    expect(horizontal.definition.scales?.x?.grid).toBe(true);
+    expect(horizontal.definition.scales?.y?.grid).toBe(false);
+  });
+
+  test("parses CSV data and percent values", () => {
+    const chart = compileChartSource(`
+data: |
+  label,share
+  "Big, bold",12%
+  Small,3%
+marks:
+  - barY: {x: label, y: share}
+y: {format: percent}
+`);
+    const scene = createChartScene(chart.definition, { width: 640, height: 300 });
+    expect(scene.points.map((point) => point.xValue)).toEqual(["Big, bold", "Small"]);
+    expect(scene.points.map((point) => point.yValue)).toEqual([0.12, 0.03]);
+  });
+
+  test("fixes linear domains with min and max", () => {
+    const chart = compileChartSource("data: [{x: 1, y: 5}, {x: 2, y: 6}]\nmarks: [{lineY: {x: x, y: y}}]\ny: {min: 0, max: 10, nice: false}");
+    const scene = createChartScene(chart.definition, { width: 640, height: 300 });
+    expect(scene.scales.y.domain).toEqual([0, 10]);
+  });
+
+  test("maps named colors to theme-aware variables", () => {
+    const chart = compileChartSource(`
+data: [{x: A, y: 1, s: P}, {x: A, y: 2, s: Q}]
+marks:
+  - dot: {x: x, y: y, fill: red}
+  - lineY: {x: x, y: y, z: s}
+colors: {P: blue, Q: "#123456"}
+`);
+    expect(chart.definition.color).toMatchObject({
+      domain: ["P", "Q"],
+      range: ["var(--goodcharts-blue)", "#123456"],
+    });
+    expect(chart.definition.color?.legend).toBeDefined();
+    const nodes = flattenNodes(createChartScene(chart.definition, { width: 640, height: 300 }).nodes);
+    expect(nodes.some((node) => node.kind === "dot" && node.style?.fill === "var(--goodcharts-red)")).toBe(true);
+  });
+
+  test("formats axis ticks", () => {
+    const chart = compileChartSource("data: [{x: 1, y: 0.25}, {x: 2, y: 0.5}]\nmarks: [{lineY: {x: x, y: y}}]\ny: {format: percent}");
+    const scene = createChartScene(chart.definition, { width: 640, height: 300 });
+    expect(scene.scales.y.ticks.length).toBeGreaterThan(0);
+    const labels = flattenNodes(scene.nodes)
+      .filter((node) => node.kind === "label")
+      .map((node) => (node as { text?: string }).text);
+    expect(labels).toContain("50%");
   });
 });
