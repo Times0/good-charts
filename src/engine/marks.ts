@@ -126,6 +126,10 @@ export interface MarkSpec {
   name: string;
   options: RecordValue;
   data?: readonly unknown[];
+  /** A mark a preset already built (for example a polar container). */
+  prebuilt?: DynamicMark;
+  /** Color-scale values of a prebuilt mark, for legends. */
+  colorValues?: unknown[];
 }
 
 export interface CompiledMarks {
@@ -183,6 +187,13 @@ export function compileMarks(specs: readonly MarkSpec[], sources: DataSources): 
   const colorStyles = new Set<"line" | "fill">();
 
   const marks = specs.map((spec) => {
+    if (spec.prebuilt) {
+      if (spec.colorValues?.length) {
+        colorValues.push(...spec.colorValues);
+        colorStyles.add("fill");
+      }
+      return spec.prebuilt;
+    }
     const info = markRegistry[spec.name];
     const { data: dataReference, curve, format, ...rawOptions } = spec.options;
     const options: RecordValue = { ...info.defaults, ...rawOptions };
@@ -191,6 +202,9 @@ export function compileMarks(specs: readonly MarkSpec[], sources: DataSources): 
       const value = options[paint];
       if (value === undefined) {
         continue;
+      }
+      if (typeof value === "function") {
+        continue; // Preset-provided per-row paint.
       }
       if (typeof value !== "string" || value.trim() === "") {
         throw new Error(`${spec.name}.${paint} must be a non-empty CSS color string.`);

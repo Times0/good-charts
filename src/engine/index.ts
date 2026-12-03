@@ -7,7 +7,9 @@ import { colorLegend, colorLegendItems } from "@tanstack/charts/legend";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { parse } from "yaml";
 import { parseDataSources } from "./data";
+import { compileAnnotations } from "./annotations";
 import { compileMarks, parseMarkEntry, type MarkSpec } from "./marks";
+import { expandPreset } from "./presets";
 import {
   compileAxis,
   inferScaleKind,
@@ -45,6 +47,7 @@ const ROOT_KEYS = new Set([
   "legend",
   "tooltip",
   "theme",
+  "annotations",
 ]);
 
 function colorList(value: unknown, name: string): string[] {
@@ -151,6 +154,19 @@ export interface ChartOptions {
   definition?: RecordValue;
   ariaLabel?: string;
   height?: number;
+  /** Default color options, overridden by the user's color settings. */
+  color?: RecordValue;
+  /** Axis defaults, overridden by the user's axis settings. */
+  axisDefaults?: Partial<Record<AxisName, RecordValue>>;
+  /** Charts such as pies have no Cartesian axes. */
+  noAxes?: boolean;
+}
+
+function withDefaults(raw: unknown, defaults: RecordValue | undefined): unknown {
+  if (!defaults || raw === null || raw === false) {
+    return raw;
+  }
+  return { ...defaults, ...(isRecord(raw) ? raw : {}) };
 }
 
 export function compileChart(value: RecordValue, preset: ChartOptions = {}): CompiledChart {
@@ -177,9 +193,20 @@ export function compileChart(value: RecordValue, preset: ChartOptions = {}): Com
 
   const sources = parseDataSources(value.data);
   const compiled = compileMarks(specs, sources);
+  const annotations = compileAnnotations(value.annotations, compiled.usage);
+  if (annotations.length > 0) {
+    if (preset.noAxes) {
+      throw new Error("annotations need x and y axes.");
+    }
+    compiled.marks.push(...compileMarks(annotations, sources).marks);
+  }
 
-  const x = planAxis(value.x, "x", compiled.usage.x);
-  const y = planAxis(value.y, "y", compiled.usage.y);
+  const x = preset.noAxes
+    ? { spec: null, usage: compiled.usage.x, kind: null }
+    : planAxis(withDefaults(value.x, preset.axisDefaults?.x), "x", compiled.usage.x);
+  const y = preset.noAxes
+    ? { spec: null, usage: compiled.usage.y, kind: null }
+    : planAxis(withDefaults(value.y, preset.axisDefaults?.y), "y", compiled.usage.y);
   // Horizontal layouts (categories on y) put the grid on x instead.
   const horizontal = isContinuous(x.kind) && (y.kind === "band" || y.kind === "point");
 
@@ -195,9 +222,12 @@ export function compileChart(value: RecordValue, preset: ChartOptions = {}): Com
     });
   }
 
-  const color = compileColor(value.color, value.colors) ?? (compiled.colorValues.length > 0 ? {} : undefined);
+  const userColor = compileColor(value.color, value.colors);
+  const color = preset.color || userColor
+    ? { ...preset.color, ...userColor }
+    : compiled.colorValues.length > 0 ? {} : undefined;
   const swatch = compiled.colorStyles.size === 1 && compiled.colorStyles.has("line") ? "line" : "dot";
-  const legend = compileLegend(value.legend, compiled.colorValues.length, swatch);
+  const legend = compileLegend(value.legend, preset.color ? 2 : compiled.colorValues.length, swatch);
   if (legend && color) {
     color.legend = legend;
   }
@@ -255,6 +285,10 @@ export function compileChartInput(value: unknown): CompiledChart {
   }
   if ("chart" in value) {
     throw new Error("Responsive chart builders are not supported.");
+  }
+  if (value.type !== undefined) {
+    const { root, options } = expandPreset(value);
+    return compileChart(root, options);
   }
   return compileChart(value);
 }

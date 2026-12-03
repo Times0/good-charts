@@ -198,6 +198,14 @@ export function compileAxis(
     throw new Error(`${axis}.axis must be a mapping or false.`);
   }
 
+  // Whole-number categories such as years should not get fractional ticks.
+  const integers = kind === "linear" && !formatSpec && tickCount === undefined
+    ? [...new Set(usage.values.filter((value): value is number => typeof value === "number"))]
+    : [];
+  const tickValues = integers.length >= 2 && integers.length <= 12 && integers.every((value) => Number.isInteger(value) && value >= 1000 && value <= 2999)
+    ? integers.sort((a, b) => a - b)
+    : undefined;
+
   // Time scales already produce calendar-aware tick labels.
   const tickFormat = formatSpec || kind !== "time" ? format : undefined;
   const axisOptions = hidden || userAxis === false
@@ -210,6 +218,7 @@ export function compileAxis(
           size: 0,
           padding: 8,
           ...(tickCount !== undefined ? { count: tickCount } : {}),
+          ...(tickValues ? { values: tickValues } : {}),
           ...(tickFormat ? { format: tickFormat } : {}),
           ...(isRecord(userAxis) && isRecord(userAxis.ticks) ? userAxis.ticks : {}),
         },
@@ -219,7 +228,7 @@ export function compileAxis(
   const options = {
     ...passthrough,
     scale: createScale(spec, kind, usage, axis),
-    nice: spec.nice ?? (kind === "linear" || kind === "time" ? true : undefined),
+    nice: spec.nice ?? ((kind === "linear" && !tickValues) || kind === "time" ? true : undefined),
     grid,
     axis: axisOptions,
     ...(spec.reverse !== undefined ? { reverse: optionalBoolean(spec.reverse, `${axis}.reverse`) } : {}),
