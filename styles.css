@@ -1,24 +1,84 @@
+/*
+ * GoodCharts colors follow the active Obsidian theme. Every token falls back to a
+ * neutral value so charts still render outside Obsidian (exports, previews).
+ * Themes and snippets can override any --goodcharts-* variable.
+ */
 .goodcharts-chart {
-  --ts-chart-tooltip-background: var(--background-primary);
-  --ts-chart-tooltip-color: var(--text-normal);
-  --ts-chart-tooltip-border: 1px solid var(--background-modifier-border);
-  --ts-chart-tooltip-border-radius: var(--radius-s);
-  --ts-chart-tooltip-shadow: var(--shadow-s);
-  color: var(--text-normal);
-  margin: 1rem 0;
+  --goodcharts-blue: var(--color-blue, #3b82f6);
+  --goodcharts-orange: var(--color-orange, #f97316);
+  --goodcharts-green: var(--color-green, #22c55e);
+  --goodcharts-purple: var(--color-purple, #a855f7);
+  --goodcharts-pink: var(--color-pink, #ec4899);
+  --goodcharts-cyan: var(--color-cyan, #06b6d4);
+  --goodcharts-yellow: var(--color-yellow, #eab308);
+  --goodcharts-red: var(--color-red, #ef4444);
+  --goodcharts-gray: var(--text-faint, #9ca3af);
+  --goodcharts-accent: var(--interactive-accent, var(--goodcharts-purple));
+
+  --goodcharts-color-1: var(--goodcharts-blue);
+  --goodcharts-color-2: var(--goodcharts-orange);
+  --goodcharts-color-3: var(--goodcharts-green);
+  --goodcharts-color-4: var(--goodcharts-purple);
+  --goodcharts-color-5: var(--goodcharts-pink);
+  --goodcharts-color-6: var(--goodcharts-cyan);
+  --goodcharts-color-7: var(--goodcharts-yellow);
+  --goodcharts-color-8: var(--goodcharts-red);
+
+  --goodcharts-surface: var(--background-primary, Canvas);
+  --goodcharts-muted: var(--text-muted, color-mix(in srgb, currentColor 65%, transparent));
+  --goodcharts-grid: var(--background-modifier-border, color-mix(in srgb, currentColor 14%, transparent));
+
+  --ts-chart-tooltip-background: var(--background-primary, Canvas);
+  --ts-chart-tooltip-color: var(--text-normal, CanvasText);
+  --ts-chart-tooltip-border: 1px solid var(--background-modifier-border, color-mix(in srgb, currentColor 14%, transparent));
+  --ts-chart-tooltip-border-radius: var(--radius-m, 8px);
+  --ts-chart-tooltip-shadow: var(--shadow-s, 0 4px 16px rgb(0 0 0 / 12%));
+  --ts-chart-tooltip-padding: 0.5rem 0.65rem;
+  --ts-chart-tooltip-font: 500 var(--font-ui-smaller, 12px) / 1.45 var(--font-interface, system-ui);
+  --ts-chart-crosshair-label-halo: var(--goodcharts-surface);
+  --ts-chart-crosshair-marker-fill: var(--goodcharts-surface);
+
+  color: var(--text-normal, CanvasText);
+  font-family: var(--font-interface, system-ui);
+  font-variant-numeric: tabular-nums;
+  margin: 1.25rem 0;
   max-width: 100%;
 }
 
+.goodcharts-chart__header {
+  margin: 0 0 0.75rem;
+}
+
 .goodcharts-chart__title {
-  font-size: var(--font-ui-medium);
-  font-weight: var(--font-semibold);
-  margin: 0 0 0.5rem;
-  text-align: center;
+  color: var(--text-normal, CanvasText);
+  font-size: var(--font-ui-medium, 15px);
+  font-weight: var(--font-semibold, 600);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.goodcharts-chart__subtitle {
+  color: var(--text-muted, GrayText);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.4;
+  margin-top: 0.15rem;
+}
+
+.goodcharts-chart__caption {
+  color: var(--text-faint, GrayText);
+  font-size: var(--font-ui-smaller, 12px);
+  line-height: 1.4;
+  margin-top: 0.5rem;
 }
 
 .goodcharts-chart__plot {
+  font-size: 11px;
   min-width: 0;
   width: 100%;
+}
+
+.goodcharts-chart__plot svg {
+  overflow: visible;
 }
 
 .goodcharts-error {
@@ -26,7 +86,10 @@
   border-left: 3px solid var(--text-error);
   border-radius: var(--radius-s);
   color: var(--text-error);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
   padding: 0.75rem 1rem;
+  white-space: pre-wrap;
 }
 
 .goodcharts-toolbar {

@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 const projectRoot = import.meta.dirname;
 const isDeploy = process.argv.includes("--deploy");
+const isProduction = process.argv.includes("--production");
 const vaultArgument = process.argv.find((argument) => argument.startsWith("--vault="));
 const vaultRoot = vaultArgument?.slice("--vault=".length) || process.env.OBSIDIAN_VAULT;
 
@@ -28,7 +29,8 @@ await build({
   target: "es2022",
   jsx: "automatic",
   jsxImportSource: "preact",
-  sourcemap: "inline",
+  sourcemap: isProduction ? false : "inline",
+  minify: isProduction,
   logLevel: "info",
 });
 
