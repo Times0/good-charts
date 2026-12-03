@@ -23,4 +23,11 @@ export default defineConfig(
     },
   },
   ...obsidianmd.configs.recommended,
+  {
+    // Tests run under Bun on desktop only.
+    files: ["tests/**/*.ts"],
+    rules: {
+      "obsidianmd/no-nodejs-modules": "off",
+    },
+  },
 );
